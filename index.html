@@ -60,6 +60,17 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
 .hi{background:var(--neutral-bg);margin:0 -16px;padding-left:16px;padding-right:16px}
+.grp{padding:10px 0;border-top:1px solid var(--line)}
+.grp:first-child{border-top:0;padding-top:0}
+.grp:last-child{padding-bottom:0}
+.grp .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.grp .head .t{overflow-wrap:anywhere}
+.grp .head .r{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0 0 14px;font-size:15px}
+.sub .n{color:var(--muted);overflow-wrap:anywhere}
+.sub .a{font-variant-numeric:tabular-nums;white-space:nowrap}
+.me-line{font-weight:700}
+.total-line{color:var(--muted);font-size:13px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -309,17 +320,37 @@ h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute
     app.appendChild(el('h2', '', 'Who pays whom'));
     var sc = el('div', 'card');
     if (!transfers.length) sc.appendChild(el('div', 'muted-t', exps.length ? 'Everyone is settled up.' : 'No expenses yet.'));
+
+    // Group the payments by the person who receives the money (biggest first)
+    var groups = [], gmap = {};
     transfers.forEach(function(t){
-      var row = el('div', 'row' + (t.from === me || t.to === me ? ' hi' : ''));
-      var l = el('div', 'l'); var tt = el('div', 't');
-      tt.appendChild(document.createTextNode(t.from));
-      tt.appendChild(el('span', 'arrow', '→'));
-      tt.appendChild(document.createTextNode(t.to));
-      l.appendChild(tt);
-      row.appendChild(l);
-      row.appendChild(el('div', 'r t', fmt(t.c)));
-      sc.appendChild(row);
+      var g = gmap[t.to];
+      if (!g) { g = gmap[t.to] = {name: t.to, total: 0, pays: []}; groups.push(g); }
+      g.total += t.c;
+      g.pays.push(t);
     });
+    groups.sort(function(a, b){ return b.total - a.total; });
+    groups.forEach(function(g){
+      g.pays.sort(function(a, b){ return b.c - a.c; });
+      var box = el('div', 'grp');
+      var head = el('div', 'head');
+      var who = el('div', 't', g.name + (g.name === me ? ' (you)' : '') + ' receives');
+      var tot = el('div', 'r good-t', fmt(g.total));
+      head.appendChild(who); head.appendChild(tot);
+      box.appendChild(head);
+      g.pays.forEach(function(t){
+        var line = el('div', 'sub' + (t.from === me ? ' me-line' : ''));
+        line.appendChild(el('span', 'n', 'from ' + t.from + (t.from === me ? ' (you)' : '')));
+        line.appendChild(el('span', 'a', fmt(t.c)));
+        box.appendChild(line);
+      });
+      sc.appendChild(box);
+    });
+    if (transfers.length) {
+      var moved = 0;
+      transfers.forEach(function(t){ moved += t.c; });
+      sc.appendChild(el('div', 'total-line', transfers.length + ' payment' + (transfers.length === 1 ? '' : 's') + ' in total · ' + fmt(moved)));
+    }
     app.appendChild(sc);
 
     // Per person
